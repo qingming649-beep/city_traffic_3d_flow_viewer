@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>城市交通流量 3D 可视化</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background-color: #0a0a1a;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+        
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(10, 15, 30, 0.9);
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-radius: 8px;
+            padding: 20px;
+            width: 280px;
+            box-shadow: 0 4px 20px rgba(0, 150, 255, 0.2);
+        }
+        
+        #ui-panel h2 {
+            color: #00d4ff;
+            margin-bottom: 20px;
+            font-size: 18px;
+            text-align: center;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: block;
+            color: #8ab4f8;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        .time-btn {
+            background: rgba(0, 100, 200, 0.3);
+            border: 1px solid rgba(0, 150, 255, 0.4);
+            color: #fff;
+            padding: 8px 12px;
+            margin: 4px 4px 4px 0;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s ease;
+        }
+        
+        .time-btn:hover {
+            background: rgba(0, 150, 255, 0.5);
+            border-color: rgba(0, 200, 255, 0.6);
+        }
+        
+        .time-btn.active {
+            background: rgba(0, 200, 255, 0.6);
+            border-color: #00d4ff;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.4);
+        }
+        
+        #stats-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(10, 15, 30, 0.9);
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-radius: 8px;
+            padding: 15px 20px;
+            width: 280px;
+        }
+        
+        #stats-panel h3 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            font-size: 13px;
+        }
+        
+        .stat-label {
+            color: #8ab4f8;
+        }
+        
+        .stat-value {
+            color: #fff;
+            font-weight: bold;
+        }
+        
+        #legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(10, 15, 30, 0.9);
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-radius: 8px;
+            padding: 15px 20px;
+            width: 200px;
+        }
+        
+        #legend h3 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+            font-size: 13px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 10px;
+            margin-right: 10px;
+            border-radius: 2px;
+        }
+        
+        #camera-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(10, 15, 30, 0.9);
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            width: 150px;
+        }
+        
+        #camera-controls h3 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .camera-btn {
+            background: rgba(0, 100, 200, 0.3);
+            border: 1px solid rgba(0, 150, 255, 0.4);
+            color: #fff;
+            padding: 6px 10px;
+            margin: 3px 0;
+            width: 100%;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .camera-btn:hover {
+            background: rgba(0, 150, 255, 0.5);
+            border-color: rgba(0, 200, 255, 0.6);
+        }
+        
+        .traffic-light {
+            position: absolute;
+            top: 50%;
+            right: 20px;
+            transform: translateY(-50%);
+            background: rgba(10, 15, 30, 0.9);
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            width: 120px;
+            text-align: center;
+        }
+        
+        .traffic-light h3 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .light-indicator {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin: 10px auto;
+            transition: all 0.5s ease;
+        }
+        
+        .light-green {
+            background: #00ff00;
+            box-shadow: 0 0 20px #00ff00;
+        }
+        
+        .light-yellow {
+            background: #ffff00;
+            box-shadow: 0 0 20px #ffff00;
+        }
+        
+        .light-red {
+            background: #ff0000;
+            box-shadow: 0 0 20px #ff0000;
+        }
+        
+        #debug-panel {
+            position: absolute;
+            top: 20px;
+            left: 310px;
+            background: rgba(10, 15, 30, 0.95);
+            border: 2px solid rgba(255, 100, 100, 0.5);
+            border-radius: 8px;
+            padding: 15px;
+            width: 300px;
+            max-height: 450px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            box-shadow: 0 4px 20px rgba(255, 100, 100, 0.2);
+        }
+        
+        #debug-panel h3 {
+            color: #ff6666;
+            margin-bottom: 10px;
+            font-size: 13px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 100, 100, 0.3);
+            padding-bottom: 8px;
+        }
+        
+        #debug-panel h4 {
+            color: #66ffff;
+            margin: 12px 0 6px 0;
+            font-size: 12px;
+        }
+        
+        .debug-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .debug-label {
+            color: #aaa;
+        }
+        
+        .debug-value {
+            color: #fff;
+            font-weight: bold;
+        }
+        
+        .debug-value.green { color: #00ff00; }
+        .debug-value.yellow { color: #ffff00; }
+        .debug-value.orange { color: #ff9900; }
+        .debug-value.red { color: #ff0000; }
+        .debug-value.blue { color: #00d4ff; }
+        
+        #debug-log {
+            margin-top: 10px;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            padding: 2px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .log-time {
+            color: #666;
+        }
+        
+        .log-message {
+            color: #fff;
+            margin-left: 5px;
+        }
+        
+        .log-info { color: #66ffff; }
+        .log-warning { color: #ffff00; }
+        .log-error { color: #ff6666; }
+        .log-success { color: #66ff66; }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="canvas-container"></div>
+        
+        <div id="ui-panel">
+            <h2>城市交通流量 3D 可视化</h2>
+            
+            <div class="control-group">
+                <label>时间段选择</label>
+                <div>
+                    <button class="time-btn active" data-time="morning">早高峰 (7-9)</button>
+                    <button class="time-btn" data-time="noon">午间 (11-13)</button>
+                    <button class="time-btn" data-time="evening">晚高峰 (17-19)</button>
+                    <button class="time-btn" data-time="night">夜间 (21-23)</button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>播放速度</label>
+                <div>
+                    <button class="time-btn" data-speed="0.5">慢</button>
+                    <button class="time-btn active" data-speed="1">正常</button>
+                    <button class="time-btn" data-speed="2">快</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="camera-controls">
+            <h3>视角控制</h3>
+            <button class="camera-btn" data-view="top">俯视图</button>
+            <button class="camera-btn" data-view="front">正视图</button>
+            <button class="camera-btn" data-view="side">侧视图</button>
+            <button class="camera-btn" data-view="free">自由视角</button>
+        </div>
+        
+        <div id="stats-panel">
+            <h3>实时数据</h3>
+            <div class="stat-item">
+                <span class="stat-label">当前车辆数:</span>
+                <span class="stat-value" id="car-count">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">平均速度:</span>
+                <span class="stat-value" id="avg-speed">0 km/h</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">拥堵指数:</span>
+                <span class="stat-value" id="congestion-index">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">流量状态:</span>
+                <span class="stat-value" id="flow-status">正常</span>
+            </div>
+        </div>
+        
+        <div id="legend">
+            <h3>图例说明</h3>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #00ff00;"></div>
+                <span>畅通 (绿色)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffff00;"></div>
+                <span>缓行 (黄色)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ff9900;"></div>
+                <span>拥堵 (橙色)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ff0000;"></div>
+                <span>严重拥堵 (红色)</span>
+            </div>
+        </div>
+        
+        <div id="debug-panel">
+            <h3>🔧 调试面板</h3>
+            
+            <h4>📊 系统状态</h4>
+            <div class="debug-item">
+                <span class="debug-label">当前时间段:</span>
+                <span class="debug-value blue" id="debug-time-period">早高峰</span>
+            </div>
+            <div class="debug-item">
+                <span class="debug-label">播放速度:</span>
+                <span class="debug-value" id="debug-speed">1.0x</span>
+            </div>
+            <div class="debug-item">
+                <span class="debug-label">视角模式:</span>
+                <span class="debug-value" id="debug-view-mode">自由</span>
+            </div>
+            
+            <h4>🚗 车辆数据</h4>
+            <div class="debug-item">
+                <span class="debug-label">预期车辆数:</span>
+                <span class="debug-value green" id="debug-expected-cars">0</span>
+            </div>
+            <div class="debug-item">
+                <span class="debug-label">实际3D车辆数:</span>
+                <span class="debug-value blue" id="debug-actual-cars">0</span>
+            </div>
+            <div class="debug-item">
+                <span class="debug-label">数组长度:</span>
+                <span class="debug-value" id="debug-array-length">0</span>
+            </div>
+            
+            <h4>🛣️ 道路拥堵等级</h4>
+            <div id="debug-road-list"></div>
+            
+            <h4>📝 日志输出</h4>
+            <div id="debug-log"></div>
+        </div>
+        
+        <div id="verification-results" style="
+            position: absolute;
+            top: 20px;
+            left: 620px;
+            background: rgba(20, 10, 10, 0.95);
+            border: 2px solid rgba(255, 200, 100, 0.5);
+            border-radius: 8px;
+            padding: 15px;
+            width: 450px;
+            max-height: 550px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            color: #fff;
+            z-index: 1000;
+        ">
+            <h3 style="color: #ffcc66; margin: 0 0 10px 0; font-size: 14px;">🔍 实际验证结果 (等待中...)</h3>
+            <pre style="margin: 0; white-space: pre-wrap; word-wrap: break-word;">验证脚本加载中...</pre>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="traffic-simulator.js"></script>
+    <script src="verify_state.js"></script>
+</body>
+</html>
